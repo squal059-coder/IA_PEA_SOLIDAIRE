@@ -2,7 +2,7 @@
 import pytest
 from streamlit.testing.v1 import AppTest
 
-PAGES = ["dashboard", "recherche", "analyse", "assistant", "simulateur", "historique", "export_pdf"]
+PAGES = ["dashboard", "recherche", "analyse", "assistant", "simulateur", "historique", "export_pdf", "portefeuille"]
 
 
 def _runner(page):
@@ -44,3 +44,52 @@ def test_simulator_saves_history():
     at = AppTest.from_function(_runner, args=("simulateur",), default_timeout=30).run()
     at.button(key="prof_save_btn").click().run()
     assert len(at.session_state["historique"]) == 1
+
+
+def test_demo_portfolio_with_real_prices():
+    at = AppTest.from_function(_runner, args=("portefeuille",), default_timeout=120).run()
+    assert not at.exception
+    assert any("démonstration" in w.value for w in at.warning)
+    positions = at.dataframe[0].value
+    assert set(positions["Symbole"]) >= {"CW8.PA", "PSP5.PA"}
+    assert (positions["Cours (€)"] > 0).all()
+    assert len(at.metric) == 6
+    tx_count = len(at.session_state["demo_store"].transactions())
+    at.text_input(key="pf_tx_ticker").input("EWLD.PA")
+    at.number_input(key="pf_tx_qty").set_value(3.0)
+    at.number_input(key="pf_tx_price").set_value(40.0)
+    at.button(key="FormSubmitter:pf_tx_form-Enregistrer l'opération").click().run()
+    assert len(at.session_state["demo_store"].transactions()) == tx_count + 1
+    at.text_input(key="pf_alert_ticker").input("CW8.PA")
+    at.number_input(key="pf_alert_seuil").set_value(1.0)
+    at.button(key="FormSubmitter:pf_alert_form-Créer l'alerte").click().run()
+    assert not at.exception
+    assert any("CW8.PA : cours" in e.value for e in at.error)
+
+
+def test_oversell_is_rejected():
+    at = AppTest.from_function(_runner, args=("portefeuille",), default_timeout=120).run()
+    at.selectbox(key="pf_tx_type").select("VENTE")
+    at.text_input(key="pf_tx_ticker").input("CW8.PA")
+    at.number_input(key="pf_tx_qty").set_value(999.0)
+    at.number_input(key="pf_tx_price").set_value(10.0)
+    at.button(key="FormSubmitter:pf_tx_form-Enregistrer l'opération").click().run()
+    assert any("supérieure" in e.value for e in at.error)
+
+
+def test_pdf_page():
+    at = AppTest.from_function(_runner, args=("export_pdf",), default_timeout=120).run()
+    assert not at.exception
+
+
+def test_local_mode_persists(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORAGE_MODE", "local")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    at = AppTest.from_function(_runner, args=("portefeuille",), default_timeout=120).run()
+    assert any("Mode local" in s.value for s in at.success)
+    at.text_input(key="pf_tx_ticker").input("CW8.PA")
+    at.number_input(key="pf_tx_qty").set_value(1.0)
+    at.number_input(key="pf_tx_price").set_value(600.0)
+    at.button(key="FormSubmitter:pf_tx_form-Enregistrer l'opération").click().run()
+    from ia_pea.storage import Store
+    assert len(Store(str(tmp_path / "portefeuille.db")).transactions()) == 1

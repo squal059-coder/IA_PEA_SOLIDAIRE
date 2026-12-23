@@ -2,7 +2,7 @@ import streamlit as st
 from streamlit_option_menu import option_menu
 
 from ia_pea import ui
-from ia_pea.views import analyse, assistant, dashboard, export_pdf, historique, recherche, simulateur
+from ia_pea.views import analyse, assistant, dashboard, export_pdf, historique, portefeuille, recherche, simulateur
 
 st.set_page_config(page_title="IA PEA Solidaire", page_icon="📈", layout="wide")
 ui.inject_css()
@@ -11,6 +11,7 @@ PAGES = {
     "Dashboard": ("speedometer2", dashboard.render),
     "Recherche": ("search", recherche.render),
     "Analyse": ("graph-up", analyse.render),
+    "Portefeuille": ("briefcase", portefeuille.render),
     "Assistant IA": ("robot", assistant.render),
     "Simulateur": ("calculator", simulateur.render),
     "Historique": ("clock-history", historique.render),

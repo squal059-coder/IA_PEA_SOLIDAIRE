@@ -102,3 +102,12 @@ def search(query):
         if q.get("quoteType") in ("EQUITY", "ETF")
     ]
     return {"error": None, "results": results}
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def get_dividends(ticker):
+    try:
+        s = yf.Ticker(ticker).dividends
+    except Exception as e:
+        return {"series": pd.Series(dtype=float), "error": str(e), "fetched_at": _now()}
+    return {"series": s, "error": None, "fetched_at": _now()}

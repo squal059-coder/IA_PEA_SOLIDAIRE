@@ -13,3 +13,8 @@ App Streamlit (Python) d'aide à l'investissement PEA, en français.
 - P1 étape 4 : portefeuille, performances, PDF (fpdf2), alertes, actualités RSS
 - P2 étape 5 : comptes (st.login OIDC), base gratuite, admin
 - P3 étape 6 : abonnements, données sous licence commerciale
+
+## Fait (12/2026) — étape 4
+- Portefeuille (ia_pea/portfolio.py, storage.py SQLite, views/portefeuille*.py) : achats/ventes, PRU moyen pondéré frais inclus, PV latentes/réalisées, dividendes, répartition, alertes de seuil, CSV import/export validé, PDF (fpdf2, report.py)
+- STORAGE_MODE demo (défaut, en ligne, session) / local (data/portefeuille.db)
+- Tests : 32 pytest OK

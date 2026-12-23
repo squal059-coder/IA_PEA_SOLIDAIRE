@@ -12,6 +12,17 @@ Outil pédagogique : **aucun conseil en investissement personnalisé, aucun ordr
 - 🤖 Assistant IA en français : Ollama (local, gratuit), Google Gemini ou Groq (en ligne)
 - 💰 Simulateur de versements mensuels et répartition par profil
 - 🕓 Historique des profils (privé, dans la session, export/import CSV)
+- 💼 Portefeuille PEA : achats, ventes, PRU, valeur actuelle, plus/moins-values (€ et %), répartition
+- 💶 Suivi des dividendes perçus + dividendes historiques publiés (Yahoo)
+- 🔔 Alertes de seuil de cours
+- 📄 Rapport PDF téléchargeable, export / import CSV du portefeuille
+
+## Sauvegarde du portefeuille
+
+- **En ligne (par défaut, `STORAGE_MODE = "demo"`)** : portefeuille de démonstration (opérations fictives
+  aux cours de clôture réels), propre à chaque session, rien n'est conservé.
+- **Sur votre ordinateur (`STORAGE_MODE = "local"`)** : sauvegarde persistante dans `data/portefeuille.db`
+  (SQLite, accès limité à votre compte), exclue de GitHub. Pensez à exporter régulièrement en CSV.
 
 La version 1 d'origine est conservée intacte dans `legacy/app_v1.py`.
 
