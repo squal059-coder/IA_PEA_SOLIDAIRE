@@ -84,10 +84,38 @@ settings = Table(
     Column("value", String(200), nullable=False),
 )
 
+subscriptions = Table(
+    "subscriptions", meta,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("plan", String(20), nullable=False),
+    Column("provider_ref", String(120)),
+    Column("status", String(30), nullable=False),
+    Column("started_at", String(32), nullable=False),
+    Column("canceled_at", String(32)),
+)
+
+consents = Table(
+    "consents", meta,
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("email_alerts", Boolean, nullable=False, default=False),
+    Column("updated_at", String(32), nullable=False),
+)
+
+alert_notifications = Table(
+    "alert_notifications", meta,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("user_id", Integer, nullable=False, index=True),
+    Column("alert_id", Integer, nullable=False, index=True),
+    Column("day", String(10), nullable=False),
+)
+
 DEFAULT_PLANS = [
     {"name": "gratuit", "label": "Gratuit", "ai_daily": 5, "max_portfolios": 1, "max_alerts": 3,
      "pdf_full": False, "ai_deep": False, "perf_advanced": False, "price_eur_month": None},
     {"name": "premium", "label": "Premium", "ai_daily": 50, "max_portfolios": 5, "max_alerts": 30,
+     "pdf_full": True, "ai_deep": True, "perf_advanced": True, "price_eur_month": None},
+    {"name": "pro", "label": "Pro (bientôt)", "ai_daily": 200, "max_portfolios": 20, "max_alerts": 100,
      "pdf_full": True, "ai_deep": True, "perf_advanced": True, "price_eur_month": None},
 ]
 
@@ -97,8 +125,10 @@ DEFAULT_SETTINGS = {"ai_global_daily_cap": "200", "ai_min_interval_s": "8", "ai_
 def init(engine):
     meta.create_all(engine)
     with engine.begin() as c:
-        if not c.execute(select(plans.c.name)).first():
-            c.execute(insert(plans), DEFAULT_PLANS)
+        names = {r.name for r in c.execute(select(plans.c.name))}
+        new_plans = [p for p in DEFAULT_PLANS if p["name"] not in names]
+        if new_plans:
+            c.execute(insert(plans), new_plans)
         existing = {r.key for r in c.execute(select(settings.c.key))}
         missing = [{"key": k, "value": v} for k, v in DEFAULT_SETTINGS.items() if k not in existing]
         if missing:

@@ -1,3 +1,5 @@
+import time
+
 import requests
 
 from ia_pea.config import get_setting
@@ -15,7 +17,7 @@ PROVIDERS = {
         "default_url": "https://generativelanguage.googleapis.com/v1beta/openai",
         "key_setting": "GEMINI_API_KEY",
         "model_setting": "GEMINI_MODEL",
-        "default_model": "gemini-2.5-flash",
+        "default_model": "gemini-3.5-flash-lite",
     },
     "Groq (en ligne)": {
         "url_setting": "GROQ_BASE_URL",
@@ -31,7 +33,7 @@ Règles impératives :
 - Réponds toujours en français, de façon claire et pédagogique.
 - N'invente jamais de chiffre : n'utilise que les données fournies dans le CONTEXTE (avec leur source et leur date). Si une donnée manque, dis-le.
 - Ne promets jamais de gain ni de rendement. Rappelle que les performances passées ne préjugent pas des performances futures.
-- Tu ne donnes pas de conseil en investissement personnalisé et tu ne passes aucun ordre : tu expliques, compares et présentes les risques.
+- Tu n'es pas un conseiller en investissement financier (CIF) agréé : tu ne formules JAMAIS de recommandation personnalisée (acheter, vendre, conserver, montant ou pourcentage à investir pour cet utilisateur). Tu expliques, compares, décris les risques et invites l'utilisateur à consulter un professionnel agréé pour toute décision. Tu ne passes aucun ordre.
 - Présente systématiquement les opportunités ET les risques.
 - Pour l'éligibilité PEA, invite à vérifier le DIC/KID de l'émetteur.
 - Quand tu cites un indicateur (RSI, moyenne mobile, volatilité, PER, PRU, TWR...), explique-le simplement pour un débutant.
@@ -67,10 +69,18 @@ def chat(name, messages, timeout=90):
         "messages": messages,
         "temperature": 0.3,
     }
-    try:
-        r = requests.post(f"{base}/chat/completions", json=payload, headers=headers, timeout=timeout)
-    except requests.RequestException:
-        raise AIError(f"Impossible de joindre le service IA ({name}). Vérifiez qu'il est démarré et accessible.")
+    for attempt in range(2):
+        try:
+            r = requests.post(f"{base}/chat/completions", json=payload, headers=headers, timeout=timeout)
+        except requests.RequestException:
+            raise AIError(f"Impossible de joindre le service IA ({name}). Vérifiez qu'il est démarré et accessible.")
+        if r.status_code not in (429, 503) or attempt:
+            break
+        time.sleep(3)
+    if r.status_code == 429:
+        raise AIError("Quota gratuit du fournisseur d'IA atteint. Réessayez plus tard ou choisissez un autre moteur.")
+    if r.status_code == 503:
+        raise AIError("Le service IA est momentanément surchargé. Réessayez dans quelques instants.")
     if r.status_code != 200:
         raise AIError(f"Le service IA a répondu avec une erreur (code {r.status_code}).")
     try:

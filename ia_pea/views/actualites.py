@@ -48,7 +48,8 @@ def render():
         return
     for i, it in enumerate(items[:10]):
         with st.container(border=True):
-            st.markdown(f"**[{it['titre']}]({it['lien']})**")
+            title = it["titre"].replace("[", "(").replace("]", ")").replace("*", "")
+            st.markdown(f"**[{title}]({it['lien']})**" if it["lien"].startswith("https://") else f"**{title}**")
             st.caption(f"{it['source']} · {it['date']:%d/%m/%Y %H:%M}" if it["date"] else it["source"])
             if it["extrait"] and it["extrait"] != it["titre"]:
                 st.write(it["extrait"])

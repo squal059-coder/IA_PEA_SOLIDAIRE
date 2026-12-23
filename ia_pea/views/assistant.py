@@ -88,4 +88,5 @@ def render():
             st.error(str(e))
             return
         st.write(reply)
+        st.caption("Réponse générée par une intelligence artificielle — information générale, pas un conseil en investissement.")
     history.append({"role": "assistant", "content": reply})

@@ -5,7 +5,7 @@ from streamlit.testing.v1 import AppTest
 from ia_pea import accounts, auth, db
 
 PAGES = ["dashboard", "recherche", "analyse", "assistant", "simulateur", "historique", "export_pdf", "portefeuille",
-         "actualites", "compte", "admin"]
+         "actualites", "compte", "admin", "accueil", "abonnements", "aide", "legal"]
 TX_BTN = "FormSubmitter:pf_tx_form-Enregistrer l'opération"
 ALERT_BTN = "FormSubmitter:pf_alert_form-Créer l'alerte"
 
@@ -31,9 +31,9 @@ def test_page_renders_demo(page):
 
 
 def test_full_app_renders():
-    at = AppTest.from_file("app.py", default_timeout=90).run()
+    at = AppTest.from_file(str(__import__("pathlib").Path(__file__).resolve().parents[1] / "app.py"), default_timeout=90).run()
     assert not at.exception
-    assert at.title[0].value.startswith("📊 Dashboard")
+    assert any("Comprenez votre PEA" in m.value for m in at.markdown)
 
 
 def test_dashboard_shows_real_quotes_with_source():

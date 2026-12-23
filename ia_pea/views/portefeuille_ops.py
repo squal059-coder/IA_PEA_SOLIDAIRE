@@ -128,7 +128,7 @@ def _alert_list(store):
 
 
 def import_export(store, tx):
-    st.download_button("⬇️ Exporter le portefeuille (CSV)", tx[TX_COLUMNS].to_csv(index=False).encode("utf-8"),
+    st.download_button("⬇️ Exporter le portefeuille (CSV)", portfolio.safe_csv(tx[TX_COLUMNS]),
                        "portefeuille_pea.csv", "text/csv", key="pf_export_btn", disabled=tx.empty)
     st.caption("Colonnes attendues à l'import : " + ", ".join(TX_COLUMNS) + " (types : ACHAT, VENTE, DIVIDENDE).")
     file = st.file_uploader("Importer un portefeuille (CSV)", type="csv", key="pf_import_file")

@@ -181,5 +181,65 @@ def delete_user(engine, user_id):
             c.execute(delete(db.transactions).where(db.transactions.c.portfolio_id.in_(pids)))
         c.execute(delete(db.portfolios).where(db.portfolios.c.user_id == uid))
         c.execute(delete(db.alertes).where(db.alertes.c.user_id == uid))
+        c.execute(delete(db.alert_notifications).where(db.alert_notifications.c.user_id == uid))
+        c.execute(delete(db.consents).where(db.consents.c.user_id == uid))
+        c.execute(delete(db.subscriptions).where(db.subscriptions.c.user_id == uid))
         c.execute(update(db.ai_usage).where(db.ai_usage.c.user_id == uid).values(user_id=None))
         c.execute(delete(db.users).where(db.users.c.id == uid))
+
+
+# ---------- Consentements ----------
+
+def get_consent(engine, user_id):
+    with engine.connect() as c:
+        r = c.execute(select(db.consents.c.email_alerts).where(db.consents.c.user_id == int(user_id))).scalar()
+    return bool(r)
+
+
+def set_consent(engine, user_id, email_alerts):
+    t = db.consents
+    with engine.begin() as c:
+        c.execute(delete(t).where(t.c.user_id == int(user_id)))
+        c.execute(insert(t).values(user_id=int(user_id), email_alerts=bool(email_alerts), updated_at=now_iso()))
+
+
+# ---------- Abonnements ----------
+
+def active_subscription(engine, user_id):
+    s = db.subscriptions
+    with engine.connect() as c:
+        r = c.execute(select(s).where(s.c.user_id == int(user_id), s.c.status.in_(("actif", "résiliation demandée")))
+                      .order_by(s.c.id.desc())).mappings().first()
+    return dict(r) if r else None
+
+
+def activate_subscription(engine, user_id, plan, provider_ref):
+    s = db.subscriptions
+    with engine.begin() as c:
+        if provider_ref and c.execute(select(s.c.id).where(s.c.provider_ref == provider_ref)).first():
+            return
+        c.execute(insert(s).values(user_id=int(user_id), plan=plan, provider_ref=provider_ref, status="actif", started_at=now_iso()))
+        c.execute(update(db.users).where(db.users.c.id == int(user_id)).values(plan=plan))
+
+
+def request_cancel(engine, user_id):
+    s = db.subscriptions
+    with engine.begin() as c:
+        c.execute(update(s).where(s.c.user_id == int(user_id), s.c.status == "actif")
+                  .values(status="résiliation demandée", canceled_at=now_iso()))
+
+
+def end_subscription(engine, user_id):
+    s = db.subscriptions
+    with engine.begin() as c:
+        c.execute(update(s).where(s.c.user_id == int(user_id), s.c.status.in_(("actif", "résiliation demandée")))
+                  .values(status="terminé", canceled_at=now_iso()))
+        c.execute(update(db.users).where(db.users.c.id == int(user_id)).values(plan="gratuit"))
+
+
+def list_subscriptions(engine):
+    s, u = db.subscriptions, db.users
+    q = select(s.c.id, u.c.email, s.c.plan, s.c.status, s.c.started_at, s.c.canceled_at, s.c.user_id).select_from(
+        s.join(u, u.c.id == s.c.user_id)).order_by(s.c.id.desc())
+    with engine.connect() as c:
+        return [dict(r) for r in c.execute(q).mappings()]

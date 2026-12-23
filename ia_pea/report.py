@@ -97,3 +97,21 @@ def portfolio_pdf(valued, tot, tx, mode_label, generated_at, fetched_at, full=Tr
     pdf.set_font("Helvetica", "I", 7)
     pdf.multi_cell(0, 4, _t(DISCLAIMER))
     return bytes(pdf.output())
+
+
+def monthly_pdf(text, mode_label, generated_at):
+    pdf = Report(orientation="P", unit="mm", format="A4")
+    pdf.set_auto_page_break(True, 15)
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.cell(0, 7, _t(f"Bilan mensuel - {generated_at:%m/%Y}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 9)
+    pdf.cell(0, 5, _t(f"Généré le {generated_at:%d/%m/%Y à %H:%M} - {mode_label}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(3)
+    pdf.set_font("Helvetica", "", 10)
+    pdf.multi_cell(0, 5, _t(text.replace("**", "").replace("#", "")))
+    pdf.ln(4)
+    pdf.set_font("Helvetica", "I", 7)
+    pdf.multi_cell(0, 4, _t("Texte généré par une intelligence artificielle à partir des données réelles du portefeuille "
+                            f"(source des cours : {SOURCE}). Information générale, pas un conseil en investissement. {DISCLAIMER}"))
+    return bytes(pdf.output())

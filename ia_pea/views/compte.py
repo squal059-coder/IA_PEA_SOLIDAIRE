@@ -1,6 +1,6 @@
 import streamlit as st
 
-from ia_pea import accounts, ai, auth, db, session
+from ia_pea import accounts, ai, auth, billing, db, session
 
 
 def _profile(ctx):
@@ -20,6 +20,40 @@ def _plans(engine):
              "Performances avancées": "Oui" if p["perf_advanced"] else "Non"} for p in accounts.list_plans(engine)]
     st.dataframe(rows, hide_index=True, width="stretch")
     st.caption("Les abonnements payants ne sont pas encore ouverts.")
+
+
+def _subscription(ctx):
+    sub = accounts.active_subscription(ctx.engine, ctx.user["id"])
+    if not sub:
+        return
+    if billing.enabled():
+        try:
+            if billing.is_ended(sub["provider_ref"]):
+                accounts.end_subscription(ctx.engine, ctx.user["id"])
+                st.info("Votre abonnement est terminé : retour à la formule Gratuit.")
+                return
+        except billing.BillingError as e:
+            st.caption(str(e))
+    st.subheader("Mon abonnement")
+    st.write(f"Formule {sub['plan']} · statut : {sub['status']} · depuis le {sub['started_at'][:10]}")
+    if sub["status"] == "actif" and st.button("Résilier mon abonnement", key="sub_cancel_btn"):
+        try:
+            billing.cancel_at_period_end(sub["provider_ref"]) if billing.enabled() else None
+            accounts.request_cancel(ctx.engine, ctx.user["id"])
+            st.success("Résiliation enregistrée : la formule reste active jusqu'à la fin de la période en cours.")
+            st.rerun()
+        except billing.BillingError as e:
+            st.error(str(e))
+
+
+def _consents(ctx):
+    st.subheader("Alertes par e-mail")
+    current = accounts.get_consent(ctx.engine, ctx.user["id"])
+    choice = st.toggle(f"J'accepte de recevoir mes alertes de cours par e-mail à {ctx.user['email']}", value=current, key="consent_email")
+    if choice != current:
+        accounts.set_consent(ctx.engine, ctx.user["id"], choice)
+        st.success("Préférence enregistrée." if choice else "Vous ne recevrez plus d'e-mails d'alerte.")
+    st.caption("Consentement révocable à tout moment. Un seul e-mail par alerte et par jour, après la clôture.")
 
 
 def _rgpd(ctx):
@@ -49,6 +83,8 @@ def render():
     if ctx.mode == "suspendu":
         st.error("Compte suspendu. Vous pouvez néanmoins exporter ou supprimer vos données.")
     _profile(ctx)
+    _subscription(ctx)
+    _consents(ctx)
     _plans(ctx.engine)
     _rgpd(ctx)
     st.caption("Données hébergées : base Neon (UE recommandée) ou fichier local. Aucune donnée n'est revendue. "

@@ -103,7 +103,7 @@ def parse_csv(file):
     if missing:
         return None, [f"Colonnes manquantes : {', '.join(missing)}"]
     df = df[TX_COLUMNS].copy()
-    df["note"] = df["note"].fillna("").astype(str)
+    df["note"] = df["note"].fillna("").astype(str).str.lstrip("'").str[:200]
     df["ticker"] = df["ticker"].astype(str).str.strip().str.upper()
     df["type"] = df["type"].astype(str).str.strip().str.upper()
     for c in ("quantite", "prix", "frais", "montant"):
@@ -177,3 +177,11 @@ def diversification(valued):
     if len(w) == 1 and w["zone"].iloc[0] != "Monde":
         constats.append("Une seule ligne, non mondiale : diversification faible.")
     return {"poids": w, "zones": zones, "hhi": hhi, "lignes_equivalentes": 1 / hhi if hhi else None, "constats": constats}
+
+
+def safe_csv(df):
+    """Neutralise l'injection de formules (=, +, -, @) à l'ouverture du CSV dans un tableur."""
+    out = df.copy()
+    for col in out.columns:
+        out[col] = out[col].map(lambda v: "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@") else v)
+    return out.to_csv(index=False).encode("utf-8")

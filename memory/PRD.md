@@ -29,3 +29,14 @@ App Streamlit (Python) d'aide à l'investissement PEA, en français.
 - Tests : 51 pytest OK. Non testé réel : Google OAuth (redirection OK), Neon Postgres, appel Gemini/Groq réel
 ## Backlog
 - Paiements (Stripe) non activés ; données sous licence commerciale ; actualités sous licence ; mentions légales/RGPD à valider
+
+## Fait (12/2026) — étape 6 (commercialisation préparée)
+- Streamlit 1.69 + Pillow 13 (CVE corrigées), CSV anti-injection, liens news https, prompt AMF + mention IA (AI Act art.50)
+- Formule Pro, billing.py Stripe test-only (sk_live refusé, vérif serveur session), abonnements/résiliation (compte + admin)
+- Consentement e-mail + scripts/check_alerts.py + .github/workflows/alertes.yml (SMTP)
+- Bilan mensuel IA PDF ; pages Accueil, Abonnements, Aide et contact, Informations légales (docs/legal/*.md)
+- docs/RAPPORT_V2.md (audit, conformité, licences, coûts), docs/REPRISE.md (VS Code + ChatGPT)
+- Tests : 63 pytest OK
+- En attente utilisateur : GEMINI_API_KEY, DATABASE_URL (Neon) pour tests réels ; Google OAuth à configurer sur Streamlit Cloud
+- Tests réels OK (12/2026) : Neon Postgres (driver psycopg 3 requis par SQLAlchemy 2.1), Gemini gemini-3.5-flash-lite (2.5-flash fermé aux nouveaux comptes), quotas réels, isolation 2 comptes, admin refusé. tests/test_real_services.py (REAL_TESTS=1)
+- Reste : Google OAuth sur Streamlit Cloud (redirect_uri définitive), Stripe test, SMTP

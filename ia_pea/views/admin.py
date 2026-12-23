@@ -67,20 +67,36 @@ def _ai(engine):
     st.caption("Estimation : 1 jeton ≈ 4 caractères. Avec les offres gratuites de Gemini et Groq, le coût réel est de 0 €.")
 
 
+def _subscriptions(engine):
+    rows = accounts.list_subscriptions(engine)
+    if not rows:
+        st.info("Aucun abonnement. Les paiements ne sont pas activés (mode test Stripe uniquement, sur configuration).")
+        return
+    st.dataframe(pd.DataFrame(rows).drop(columns=["user_id"]), hide_index=True, width="stretch")
+    active = {r["user_id"]: r["email"] for r in rows if r["status"] in ("actif", "résiliation demandée")}
+    if active:
+        uid = st.selectbox("Mettre fin à l'abonnement de", list(active), format_func=active.get, key="adm_sub_user")
+        if st.button("Terminer l'abonnement (retour Gratuit)", key="adm_sub_end_btn"):
+            accounts.end_subscription(engine, uid)
+            st.rerun()
+
+
 def render():
     st.title("🛡️ Administration")
     ctx = session.current()
     if not ctx.is_admin:
         st.error("Accès réservé aux administrateurs.")
         return
-    tabs = st.tabs(["Utilisateurs", "Formules", "Consommation IA", "Statistiques"])
+    tabs = st.tabs(["Utilisateurs", "Formules", "Abonnements", "Consommation IA", "Statistiques"])
     with tabs[0]:
         _users(ctx.engine, ctx.user["id"])
     with tabs[1]:
         _plans(ctx.engine)
     with tabs[2]:
-        _ai(ctx.engine)
+        _subscriptions(ctx.engine)
     with tabs[3]:
+        _ai(ctx.engine)
+    with tabs[4]:
         stats = accounts.anonymous_stats(ctx.engine)
         cols = st.columns(4)
         for i, (k, v) in enumerate(stats.items()):

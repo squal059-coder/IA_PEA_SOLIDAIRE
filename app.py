@@ -2,13 +2,14 @@ import streamlit as st
 from streamlit_option_menu import option_menu
 
 from ia_pea import auth, session, ui
-from ia_pea.views import (actualites, admin, analyse, assistant, compte, dashboard, export_pdf, historique, portefeuille,
-                          recherche, simulateur)
+from ia_pea.views import (abonnements, accueil, actualites, admin, aide, analyse, assistant, compte, dashboard, export_pdf,
+                          historique, legal, portefeuille, recherche, simulateur)
 
 st.set_page_config(page_title="IA PEA Solidaire", page_icon="📈", layout="wide")
 ui.inject_css()
 
 PAGES = {
+    "Accueil": ("house", accueil.render),
     "Dashboard": ("speedometer2", dashboard.render),
     "Recherche": ("search", recherche.render),
     "Analyse": ("graph-up", analyse.render),
@@ -18,7 +19,10 @@ PAGES = {
     "Simulateur": ("calculator", simulateur.render),
     "Historique": ("clock-history", historique.render),
     "Rapports PDF": ("file-earmark-pdf", export_pdf.render),
+    "Abonnements": ("credit-card", abonnements.render),
     "Mon compte": ("person-circle", compte.render),
+    "Aide et contact": ("question-circle", aide.render),
+    "Informations légales": ("file-text", legal.render),
 }
 
 ctx = session.current()
@@ -48,5 +52,6 @@ with st.sidebar:
             auth.login_button()
     st.caption("Outil d'information — n'est pas un conseiller en investissement agréé. Aucun ordre de bourse n'est passé.")
 
+abonnements.handle_return(ctx)
 pages[selected][1]()
 ui.disclaimer()

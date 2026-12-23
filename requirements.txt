@@ -1,4 +1,4 @@
-streamlit==1.57.0
+streamlit==1.69.0
 streamlit-option-menu==0.4.0
 yfinance==1.4.0
 pandas==3.0.3
@@ -7,4 +7,5 @@ requests==2.34.2
 fpdf2==2.9.0
 Authlib==1.10.0
 SQLAlchemy==2.1.10
-psycopg2-binary==2.9.13
+psycopg[binary]==3.3.11
+pillow==13.0.0
