@@ -17,14 +17,27 @@ Outil pédagogique : **aucun conseil en investissement personnalisé, aucun ordr
 - 🔔 Alertes de seuil de cours
 - 📄 Rapport PDF téléchargeable, export / import CSV du portefeuille
 
-## Sauvegarde du portefeuille
+- 👤 Comptes Google, formules Gratuit / Premium, export et suppression des données (RGPD)
+- 🛡️ Administration : utilisateurs, formules, quotas et coût IA, statistiques anonymes
+- 📈 Performances : courbe valeur / versements, TWR, comparaison MSCI World et CAC 40
+- 📰 Actualités (Google Actualités, Yahoo) avec source, date et résumé IA en français
 
-- **En ligne (par défaut, `STORAGE_MODE = "demo"`)** : portefeuille de démonstration (opérations fictives
-  aux cours de clôture réels), propre à chaque session, rien n'est conservé.
-- **Sur votre ordinateur (`STORAGE_MODE = "local"`)** : sauvegarde persistante dans `data/portefeuille.db`
-  (SQLite, accès limité à votre compte), exclue de GitHub. Pensez à exporter régulièrement en CSV.
+## Modes de fonctionnement
 
-La version 1 d'origine est conservée intacte dans `legacy/app_v1.py`.
+| Mode | Activation | Données |
+|---|---|---|
+| Démonstration | par défaut | portefeuille fictif aux cours réels, effacé à la fermeture |
+| Local | `STORAGE_MODE = "local"` (sans connexion Google) | `data/ia_pea.db` sur votre ordinateur |
+| Comptes | section `[auth]` + `DATABASE_URL` (Neon) | base Neon, données séparées par utilisateur |
+
+## Configuration (gratuite) des comptes
+
+1. **Neon** : créez un projet sur https://neon.tech (région UE), copiez la chaîne de connexion dans `DATABASE_URL`.
+2. **Google** : sur https://console.cloud.google.com > API et services > Identifiants > *ID client OAuth* (application Web).
+   URI de redirection autorisée : `https://VOTRE-APP.streamlit.app/oauth2callback` (et `http://localhost:8501/oauth2callback` en local).
+3. Copiez le modèle `.streamlit/secrets.toml.example` dans les *Secrets* de Streamlit Cloud et complétez-le.
+
+Les administrateurs sont définis uniquement par `ADMIN_EMAILS`. Les administrateurs ne voient aucune donnée financière des utilisateurs.
 
 ## Installation locale
 

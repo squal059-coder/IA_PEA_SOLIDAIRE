@@ -3,7 +3,8 @@ from datetime import date, timedelta
 import pandas as pd
 
 from ia_pea import data
-from ia_pea.storage import TX_COLUMNS
+from ia_pea.pea import PEA_ETFS
+from ia_pea.storage_cols import TX_COLUMNS
 
 EPS = 1e-9
 TYPES = ("ACHAT", "VENTE", "DIVIDENDE")
@@ -144,3 +145,35 @@ def demo_transactions():
                              "prix": 0.0, "frais": 0.0, "montant": round(float(amount) * 10, 2),
                              "note": "Démo — dividende réel Yahoo x 10 parts"})
     return pd.DataFrame(rows, columns=TX_COLUMNS).sort_values("date", kind="stable")
+
+
+def diversification(valued):
+    """Poids, zones et constats de concentration (seuils pédagogiques, pas des règles réglementaires)."""
+    priced = valued.dropna(subset=["valeur"])
+    total = priced["valeur"].sum()
+    if priced.empty or total <= 0:
+        return None
+    w = pd.DataFrame({
+        "ticker": priced["ticker"],
+        "zone": [PEA_ETFS.get(t, {}).get("zone", "Action / autre") for t in priced["ticker"]],
+        "type": ["ETF" if t in PEA_ETFS else "Action / autre" for t in priced["ticker"]],
+        "poids": priced["valeur"] / total * 100,
+    }).sort_values("poids", ascending=False)
+    zones = w.groupby("zone")["poids"].sum().sort_values(ascending=False)
+    hhi = float(((w["poids"] / 100) ** 2).sum())
+    constats = []
+    for r in w.itertuples():
+        if r.type != "ETF" and r.poids > 10:
+            constats.append(f"Concentration : {r.ticker} (action individuelle) pèse {r.poids:.1f} % du portefeuille (seuil indicatif 10 %).")
+        elif r.type == "ETF" and r.zone != "Monde" and r.poids > 40:
+            constats.append(f"Concentration : {r.ticker} ({r.zone}) pèse {r.poids:.1f} % du portefeuille (seuil indicatif 40 %).")
+    for zone, poids in zones.items():
+        if zone not in ("Monde", "Action / autre") and poids > 60:
+            constats.append(f"Concentration géographique : {zone} représente {poids:.1f} % du portefeuille.")
+    us_like = zones.get("États-Unis", 0) + zones.get("Monde", 0)
+    if us_like > 70:
+        constats.append("Exposition élevée aux États-Unis : les ETF « Monde » (MSCI World) sont eux-mêmes majoritairement "
+                        "composés d'actions américaines.")
+    if len(w) == 1 and w["zone"].iloc[0] != "Monde":
+        constats.append("Une seule ligne, non mondiale : diversification faible.")
+    return {"poids": w, "zones": zones, "hhi": hhi, "lignes_equivalentes": 1 / hhi if hhi else None, "constats": constats}

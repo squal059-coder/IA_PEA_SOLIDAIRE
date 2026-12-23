@@ -1,0 +1,55 @@
+import streamlit as st
+
+from ia_pea import accounts, ai, auth, db, session
+
+
+def _profile(ctx):
+    u, p = ctx.user, ctx.plan
+    c = st.columns(3)
+    c[0].metric("Formule", p["label"])
+    left, total = ai.remaining(ctx)
+    c[1].metric("Questions IA restantes aujourd'hui", f"{max(left, 0)}/{total}")
+    c[2].metric("Alertes / portefeuilles max.", f"{p['max_alerts']} / {p['max_portfolios']}")
+    st.caption(f"Compte : {u['email']} · rôle {u['role']} · créé le {u['created_at'][:10]}")
+
+
+def _plans(engine):
+    st.subheader("Formules")
+    rows = [{"Formule": p["label"], "Questions IA / jour": p["ai_daily"], "Portefeuilles": p["max_portfolios"], "Alertes": p["max_alerts"],
+             "Rapport PDF complet": "Oui" if p["pdf_full"] else "Simplifié", "Analyse IA approfondie": "Oui" if p["ai_deep"] else "Non",
+             "Performances avancées": "Oui" if p["perf_advanced"] else "Non"} for p in accounts.list_plans(engine)]
+    st.dataframe(rows, hide_index=True, width="stretch")
+    st.caption("Les abonnements payants ne sont pas encore ouverts.")
+
+
+def _rgpd(ctx):
+    st.subheader("Mes données personnelles (RGPD)")
+    st.download_button("⬇️ Exporter toutes mes données (JSON)", accounts.export_user_data(ctx.engine, ctx.user["id"]).encode("utf-8"),
+                       "mes_donnees_ia_pea.json", "application/json", key="account_export_btn")
+    with st.expander("Supprimer mon compte et toutes mes données"):
+        st.warning("Action définitive : portefeuilles, opérations, alertes et profil seront effacés.")
+        confirm = st.text_input("Tapez SUPPRIMER pour confirmer", key="account_delete_confirm")
+        if st.button("Supprimer définitivement", key="account_delete_btn", disabled=confirm != "SUPPRIMER"):
+            accounts.delete_user(ctx.engine, ctx.user["id"])
+            for k in list(st.session_state.keys()):
+                del st.session_state[k]
+            st.success("Compte supprimé.")
+            if auth.auth_configured():
+                st.logout()
+
+
+def render():
+    st.title("👤 Mon compte")
+    ctx = session.current()
+    if ctx.mode == "demo":
+        st.info("Vous utilisez la démonstration. Connectez-vous avec Google pour créer votre compte et sauvegarder vos données."
+                if auth.auth_configured() else "Connexion Google non configurée : l'application fonctionne en démonstration.")
+        _plans(db.main_engine())
+        return
+    if ctx.mode == "suspendu":
+        st.error("Compte suspendu. Vous pouvez néanmoins exporter ou supprimer vos données.")
+    _profile(ctx)
+    _plans(ctx.engine)
+    _rgpd(ctx)
+    st.caption("Données hébergées : base Neon (UE recommandée) ou fichier local. Aucune donnée n'est revendue. "
+               "Politique de confidentialité et mentions légales à faire valider avant commercialisation.")

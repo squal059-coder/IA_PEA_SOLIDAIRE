@@ -33,7 +33,12 @@ Règles impératives :
 - Ne promets jamais de gain ni de rendement. Rappelle que les performances passées ne préjugent pas des performances futures.
 - Tu ne donnes pas de conseil en investissement personnalisé et tu ne passes aucun ordre : tu expliques, compares et présentes les risques.
 - Présente systématiquement les opportunités ET les risques.
-- Pour l'éligibilité PEA, invite à vérifier le DIC/KID de l'émetteur."""
+- Pour l'éligibilité PEA, invite à vérifier le DIC/KID de l'émetteur.
+- Quand tu cites un indicateur (RSI, moyenne mobile, volatilité, PER, PRU, TWR...), explique-le simplement pour un débutant.
+- Cite la source et la date des données que tu utilises."""
+
+
+DEMO_AI_LIMIT = 5
 
 
 class AIError(Exception):
@@ -96,3 +101,63 @@ def build_context(ticker, quote, summary, info):
     for label, value in (info or {}).items():
         lines.append(f"{label} : {value}")
     return "\n".join(lines)
+
+
+def portfolio_context(valued, tot, diversif, fetched_at, deep=False):
+    """Résumé factuel du portefeuille de l'utilisateur (données réelles, sans identité)."""
+    if valued is None or valued.empty:
+        return "Portefeuille de l'utilisateur : aucune position ouverte."
+    lines = [f"PORTEFEUILLE DE L'UTILISATEUR (cours Yahoo Finance récupérés le {fetched_at:%d/%m/%Y %H:%M}) :",
+             f"Valeur actuelle : {tot['valeur']:.2f} EUR ; investi : {tot['investi']:.2f} EUR ; "
+             f"plus/moins-value latente : {tot['pv']:.2f} EUR ({tot['pv_pct'] or 0:+.2f} %) ; "
+             f"réalisé : {tot['realise']:.2f} EUR ; dividendes : {tot['dividendes']:.2f} EUR"]
+    for r in valued.to_dict("records"):
+        lines.append(f"- {r['ticker']} ({r['nom']}) : {r['quantite']:g} titres, PRU {r['pru']:.2f}, cours {r['cours'] or 0:.2f} "
+                     f"au {r['date_cours']}, +/- {r['pv_pct'] or 0:+.1f} %")
+    if diversif:
+        lines.append("Répartition par zone : " + ", ".join(f"{z} {p:.1f} %" for z, p in diversif["zones"].items()))
+        lines.append(f"Nombre de lignes équivalentes (inverse de l'indice de Herfindahl) : {diversif['lignes_equivalentes']:.1f}")
+        lines += [f"Constat : {c}" for c in diversif["constats"]]
+    if deep:
+        from ia_pea import analysis, data
+        for t in valued["ticker"]:
+            df = data.get_history(t, "1y")["df"]
+            if not df.empty:
+                s = analysis.technical_summary(df["Close"])
+                lines.append(f"Analyse {t} : volatilité {s['volatilite'] or 0:.1f} %, baisse max {s['drawdown_max']:.1f} %, "
+                             f"RSI {s['rsi14'] or 0:.0f}, risque {s['niveau_risque']}")
+    return "\n".join(lines)
+
+
+def ask(ctx, name, messages, kind="chat"):
+    """Appel IA protégé : quota par formule, plafond global, délai anti-abus, journalisation anonyme des volumes."""
+    import streamlit as st
+
+    from ia_pea import accounts, auth, db
+
+    if ctx.mode == "suspendu":
+        raise AIError("Compte suspendu.")
+    if ctx.mode == "demo":
+        if auth.auth_configured():
+            raise AIError("Connectez-vous avec Google pour utiliser l'assistant IA.")
+        if st.session_state.get("demo_ai_count", 0) >= DEMO_AI_LIMIT:
+            raise AIError(f"Limite de la démonstration atteinte ({DEMO_AI_LIMIT} questions).")
+    usage_engine = db.main_engine()
+    ok, msg = accounts.ai_allowed(usage_engine, ctx.usage_user_id, ctx.plan["ai_daily"])
+    if not ok:
+        raise AIError(msg)
+    reply = chat(name, messages)
+    accounts.record_ai(usage_engine, ctx.usage_user_id, name, kind, sum(len(m["content"]) for m in messages), len(reply))
+    if ctx.mode == "demo":
+        st.session_state["demo_ai_count"] = st.session_state.get("demo_ai_count", 0) + 1
+    return reply
+
+
+def remaining(ctx):
+    import streamlit as st
+
+    from ia_pea import accounts, db
+
+    if ctx.mode == "demo":
+        return DEMO_AI_LIMIT - st.session_state.get("demo_ai_count", 0), DEMO_AI_LIMIT
+    return ctx.plan["ai_daily"] - accounts.ai_usage_today(db.main_engine(), ctx.user["id"]), ctx.plan["ai_daily"]

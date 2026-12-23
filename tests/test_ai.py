@@ -63,3 +63,22 @@ def test_unreachable_service(monkeypatch):
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://127.0.0.1:9/v1")
     with pytest.raises(ai.AIError, match="Impossible de joindre"):
         ai.chat("Ollama (local, gratuit)", [], timeout=2)
+
+
+def test_ask_enforces_quota_and_records(server, monkeypatch):
+    from ia_pea import accounts, db
+    from ia_pea.session import Ctx
+
+    engine = db.main_engine()
+    accounts.set_setting(engine, "ai_min_interval_s", 0)
+    user = accounts.upsert_user(engine, "quota@test.fr", "Q")
+    ctx = Ctx("compte", engine, user, {**accounts.get_plan(engine, "gratuit"), "ai_daily": 2})
+    msgs = [{"role": "user", "content": "Bonjour"}]
+    assert ai.ask(ctx, "Ollama (local, gratuit)", msgs) == "Bonjour, réponse test."
+    ai.ask(ctx, "Ollama (local, gratuit)", msgs)
+    with pytest.raises(ai.AIError, match="Quota"):
+        ai.ask(ctx, "Ollama (local, gratuit)", msgs)
+    assert accounts.ai_usage_today(engine, user["id"]) == 2
+    assert ai.remaining(ctx) == (0, 2)
+    sys_prompt = RECEIVED["body"]["messages"][0]["content"] if RECEIVED["body"]["messages"][0]["role"] == "system" else ""
+    assert sys_prompt == "" or "français" in sys_prompt

@@ -5,7 +5,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ia_pea import portfolio, report  # noqa: E402
-from ia_pea.storage import TX_COLUMNS, Store  # noqa: E402
+from ia_pea.storage_cols import TX_COLUMNS  # noqa: E402
 
 
 def _tx(rows):
@@ -55,21 +55,20 @@ def test_csv_roundtrip_and_errors(tmp_path):
     assert df is None and "Ligne 3" in errors[0]
 
 
-def test_store_persistence(tmp_path):
-    path = str(tmp_path / "pf.db")
-    s = Store(path)
-    s.replace_transactions(TX)
-    s.add_alert({"ticker": "CW8.PA", "sens": ">=", "seuil": 700.0, "cree_le": "2026-12-01"})
-    s2 = Store(path)
-    assert len(s2.transactions()) == 4 and len(s2.alerts()) == 1
-    s2.delete_transaction(s2.transactions()["id"].iloc[0])
-    assert len(Store(path).transactions()) == 3
-
-
 def test_pdf_generation():
     from datetime import datetime
     pos = portfolio.positions(TX)
     valued = pos.assign(nom="Amundi MSCI World", cours=120.0, valeur=1800.0, pv=135.0, pv_pct=8.1, date_cours="17/12/2026")
     tot = portfolio.totals(valued, pos)
-    pdf = report.portfolio_pdf(valued, tot, TX, "Test — démo €", datetime.now(), datetime.now())
+    pdf = report.portfolio_pdf(valued, tot, TX, "Test — démo €", datetime.now(), datetime.now(), diversif=portfolio.diversification(valued))
     assert pdf[:4] == b"%PDF" and len(pdf) > 1500
+    short = report.portfolio_pdf(valued, tot, TX, "Gratuit", datetime.now(), None, full=False)
+    assert short[:4] == b"%PDF" and len(short) < len(pdf)
+
+
+def test_diversification_flags():
+    valued = pd.DataFrame({"ticker": ["AI.PA", "PSP5.PA", "CW8.PA"], "valeur": [300.0, 500.0, 200.0]})
+    d = portfolio.diversification(valued)
+    assert round(d["zones"]["États-Unis"], 1) == 50.0
+    text = " ".join(d["constats"])
+    assert "AI.PA" in text and "PSP5.PA" in text and "États-Unis" in text

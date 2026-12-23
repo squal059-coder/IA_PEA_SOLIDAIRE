@@ -5,7 +5,7 @@ import streamlit as st
 
 from ia_pea import data, portfolio, ui
 from ia_pea.pea import PEA_ETFS
-from ia_pea.storage import TX_COLUMNS
+from ia_pea.storage_cols import TX_COLUMNS
 
 
 def _ticker_exists(ticker):
@@ -89,14 +89,16 @@ def _official_dividends(ticker):
     ui.source_caption(res["fetched_at"])
 
 
-def alerts(store):
+def alerts(store, max_alerts):
     with st.form("pf_alert_form", clear_on_submit=True):
         c = st.columns(3)
         ticker = c[0].text_input("Symbole", key="pf_alert_ticker").strip().upper()
         sens = c[1].selectbox("Condition", [">=", "<="], format_func={">=": "Cours au-dessus de", "<=": "Cours en dessous de"}.get, key="pf_alert_sens")
         seuil = c[2].number_input("Seuil (€)", min_value=0.0, step=0.5, format="%.2f", key="pf_alert_seuil")
         if st.form_submit_button("Créer l'alerte"):
-            if not ticker or seuil <= 0 or not _ticker_exists(ticker):
+            if store.alert_count() >= max_alerts:
+                st.error(f"Limite de votre formule atteinte : {max_alerts} alertes maximum.")
+            elif not ticker or seuil <= 0 or not _ticker_exists(ticker):
                 st.error("Symbole introuvable ou seuil invalide.")
             else:
                 store.add_alert({"ticker": ticker, "sens": sens, "seuil": seuil, "cree_le": date.today().isoformat()})

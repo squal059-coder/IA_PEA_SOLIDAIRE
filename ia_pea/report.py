@@ -52,7 +52,7 @@ class Report(FPDF):
             self.ln()
 
 
-def portfolio_pdf(valued, tot, tx, mode_label, generated_at, fetched_at):
+def portfolio_pdf(valued, tot, tx, mode_label, generated_at, fetched_at, full=True, diversif=None):
     pdf = Report(orientation="P", unit="mm", format="A4")
     pdf.set_auto_page_break(True, 15)
     pdf.add_page()
@@ -72,6 +72,21 @@ def portfolio_pdf(valued, tot, tx, mode_label, generated_at, fetched_at):
     rows = [[r["ticker"], f"{r['quantite']:g}", _eur(r["pru"]), _eur(r["cours"]), r["date_cours"], _eur(r["valeur"]),
              _eur(r["pv"]), _pct(r["pv_pct"])] for r in valued.to_dict("records")] if not valued.empty else []
     pdf.grid(["Symbole", "Qté", "PRU", "Cours", "Date cours", "Valeur", "+/- value", "%"], rows, [22, 12, 26, 26, 22, 28, 30, 18])
+
+    if diversif:
+        pdf.section("Diversification")
+        for zone, poids in diversif["zones"].items():
+            pdf.cell(0, 5, _t(f"{zone} : {poids:.1f} %"), new_x="LMARGIN", new_y="NEXT")
+        for c in diversif["constats"] or ["Aucune concentration excessive détectée selon les seuils indicatifs."]:
+            pdf.multi_cell(0, 4, _t(f"- {c}"))
+
+    if not full:
+        pdf.ln(4)
+        pdf.cell(0, 5, _t("Rapport simplifié (formule Gratuit). Le rapport complet inclut l'historique des transactions."), new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(6)
+        pdf.set_font("Helvetica", "I", 7)
+        pdf.multi_cell(0, 4, _t(DISCLAIMER))
+        return bytes(pdf.output())
 
     pdf.section("Historique des transactions")
     rows = [[r["date"], r["type"], r["ticker"], f"{r['quantite']:g}", _eur(r["prix"]), _eur(r["frais"]), _eur(r["montant"])]
